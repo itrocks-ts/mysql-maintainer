@@ -33,11 +33,20 @@ export class UniqueIndexMaintenanceError extends Error
 
 export class Mysql extends M
 {
-	declare connection?: ContextualConnection
+
+	override get connection(): ContextualConnection | undefined
+	{
+		return super.connection as ContextualConnection | undefined
+	}
+
+	override set connection(connection: ContextualConnection | undefined)
+	{
+		super.connection = connection
+	}
 
 	async connect()
 	{
-		return Contextual.prototype.applyTo(await super.connect() as ContextualConnection)
+		return Contextual.prototype.applyTo(await super.connect() as ContextualConnection, () => this.inTransaction)
 	}
 
 	async deleteId<T extends object>(type: ObjectOrType<T>, id: any, property: keyof Entity<T> = 'id')
@@ -52,7 +61,7 @@ export class Mysql extends M
 
 	async ensureUniqueIndexes(type: Type): Promise<void>
 	{
-		if (!this.hasUniqueIndexes(type)) return
+		if (this.inTransaction || !this.hasUniqueIndexes(type)) return
 		const connection = this.connection ?? await this.connect()
 		const promises = connection.uniqueIndexPromises
 		const current = promises.get(type)

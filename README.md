@@ -46,6 +46,10 @@ the composed `@itrocks/mysql` implementation is maintained automatically.
 That is the complete setup. Keep changing and using persistent object classes through the usual it.rocks storage
 operations; the required database changes are applied when an operation first needs them.
 
+Run schema preflight before starting an explicit MySQL transaction. A select that references the affected columns
+lets the maintainer create or extend the table, and `ensureUniqueIndexes(type)` checks any required unique indexes.
+Inside the transaction, schema errors propagate and index preflight is skipped. MySQL DDL can implicitly commit.
+
 ## Use outside the it.rocks framework
 
 The same integration principle can be used without `@itrocks/framework`:

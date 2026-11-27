@@ -25,12 +25,15 @@ export class Contextual implements Partial<Connection>
 
 	uniqueIndexPromises = new WeakMap<Type, Promise<void>>()
 
-	async applyTo(connection: ContextualConnection)
+	inTransaction = () => false
+
+	async applyTo(connection: ContextualConnection, inTransaction = () => false)
 	{
 		connection.contextStorage      = new AsyncLocalStorage()
 		connection.errorCount          = {}
 		connection.incrementErrorCount = Contextual.prototype.incrementErrorCount
 		connection.isSqlError          = Contextual.prototype.isSqlError
+		connection.inTransaction       = inTransaction
 		connection.run                 = Contextual.prototype.run
 		connection.superQuery          = connection.query
 		connection.query               = Contextual.prototype.query
@@ -67,7 +70,7 @@ export class Contextual implements Partial<Connection>
 			return await this.superQuery<T>(sql, values)
 		}
 		catch (error) {
-			if (!this.isSqlError(error) || !MANAGED_ERROR_CODES.includes(error.code!)) {
+			if (this.inTransaction() || !this.isSqlError(error) || !MANAGED_ERROR_CODES.includes(error.code!)) {
 				if (DEBUG) console.log('MAINTAINER: throw', error)
 				throw error
 			}
