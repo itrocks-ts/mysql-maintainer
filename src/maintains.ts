@@ -1,6 +1,6 @@
 import { ObjectOrType }         from '@itrocks/class-type'
 import { Type }                 from '@itrocks/class-type'
-import { Mysql as M }           from '@itrocks/mysql'
+import { Mysql }                from '@itrocks/mysql'
 import { ReflectProperty }      from '@itrocks/reflect'
 import { SqlQuery }             from '@itrocks/sql-build'
 import { Entity }               from '@itrocks/storage'
@@ -12,7 +12,7 @@ import { Contextual }           from './contextual-connection'
 import { ContextualConnection } from './contextual-connection'
 import { slowQueries }          from './slow-query'
 
-export class Mysql extends M
+export class Maintains extends Mysql
 {
 
 	override get connection(): ContextualConnection | undefined

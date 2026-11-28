@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import test from 'node:test'
 
 const require = createRequire(import.meta.url)
-const { Mysql } = require('@itrocks/mysql-maintainer')
+const { Maintains } = require('@itrocks/mysql-maintainer')
 const { sqlBuildDependsOn } = require('@itrocks/sql-build')
 const { sqlJoinDependsOn } = require('@itrocks/sql-join')
 const { Contextual } = require('../cjs/contextual-connection.js')
@@ -26,7 +26,7 @@ test('projection and count retain all related maintenance contexts during concur
 		observed.push({ context: this.contextStorage.getStore(), sql })
 		return sql.includes('COUNT') ? [{ count: 0 }] : []
 	} })
-	const dao = new Mysql({})
+	const dao = new Maintains({})
 	dao.connection = connection
 	await Promise.all([
 		dao.select(Root, ['related.name']),

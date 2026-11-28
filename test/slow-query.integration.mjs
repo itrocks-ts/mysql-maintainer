@@ -10,7 +10,7 @@ import { tmpdir }       from 'node:os'
 import { join }         from 'node:path'
 import { test }         from 'node:test'
 import { setTimeout }   from 'node:timers/promises'
-import { Mysql }        from '../cjs/mysql-maintainer.js'
+import { Maintains }    from '../cjs/mysql-maintainer.js'
 import { UniqueRecord } from './unique-record.fixture.mjs'
 
 const config = {
@@ -24,7 +24,7 @@ const config = {
 
 test('calibrates indexed reads and adds declared and inferred indexes for a slow selective lookup', async () => {
 	const directory = await mkdtemp(join(tmpdir(), 'mysql-maintainer-slow-'))
-	const source    = new Mysql(config)
+	const source    = new Maintains(config)
 	const table     = `slow_test_${process.pid}`
 
 	Store(table)(UniqueRecord)

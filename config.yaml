@@ -1,2 +1,2 @@
 compose:
-  '@itrocks/mysql:Mysql': '@itrocks/mysql-maintainer:Mysql'
+  '@itrocks/mysql:Mysql': .

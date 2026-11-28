@@ -4,7 +4,7 @@ import { test }                        from 'node:test'
 import { Store }                       from '@itrocks/store'
 import { Unique }                      from '@itrocks/unique'
 import { Contextual }                  from '../cjs/contextual-connection.js'
-import { Mysql }                       from '../cjs/mysql.js'
+import { Maintains }                   from '../cjs/maintains.js'
 
 class PlainRecord
 {
@@ -39,7 +39,7 @@ Unique()(UniqueRecord.prototype, 'key')
 
 function dataSource(connection)
 {
-	const source = new Mysql({ database: '', host: '', password: '', user: '' })
+	const source = new Maintains({ database: '', host: '', password: '', user: '' })
 	source.connection = connection
 	return source
 }

@@ -6,7 +6,7 @@ import { toColumn }       from '@itrocks/rename'
 import { Store }          from '@itrocks/store'
 import { storeOf }        from '@itrocks/store'
 import { Unique }         from '@itrocks/unique'
-import { Mysql }          from '../cjs/mysql-maintainer.js'
+import { Maintains }      from '../cjs/mysql-maintainer.js'
 import { UniqueRecord }   from './unique-record.fixture.mjs'
 
 const config = {
@@ -32,7 +32,7 @@ test('une erreur de structure déclenche la mise à jour des index @Unique', asy
 	assert.ok(config.user, 'ITROCKS_MYSQL_USER doit être renseignée')
 
 	const administrative = await mariadb.createConnection({ ...config, allowPublicKeyRetrieval: true })
-	const source         = new Mysql(config)
+	const source         = new Maintains(config)
 	try {
 		await administrative.query(
 			`CREATE TABLE \`${tableName}\` (
