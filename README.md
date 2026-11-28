@@ -46,9 +46,9 @@ the composed `@itrocks/mysql` implementation is maintained automatically.
 That is the complete setup. Keep changing and using persistent object classes through the usual it.rocks storage
 operations; the required database changes are applied when an operation first needs them.
 
-Run schema preflight before starting an explicit MySQL transaction. A select that references the affected columns
-lets the maintainer create or extend the table, and `ensureUniqueIndexes(type)` checks any required unique indexes.
-Inside the transaction, schema errors propagate and index preflight is skipped. MySQL DDL can implicitly commit.
+If an explicit MySQL transaction needs new tables or columns, select the affected columns before starting it.
+A structure error on that query lets the maintainer create or extend the table. Inside the transaction, schema
+errors propagate because MySQL DDL can implicitly commit.
 
 ## Use outside the it.rocks framework
 
@@ -89,17 +89,9 @@ For example, a read follows this simplified sequence:
 The exported classes that implement context tracking, error handling, schema updates, and retries are internal
 mechanics of this integration. They are not a separate API that an application needs to call.
 
-Unique indexes declared with `@Unique` from
-[`@itrocks/unique`](https://github.com/itrocks-ts/unique) are checked before the first insert or update of each
-persistent class on a database connection. This lazy preflight also detects an index added to a class after its table
-already exists. Writes of the same class on the same connection share one preflight, and a new connection performs the
-check again.
-
-If existing duplicate rows prevent a unique index from being created, the maintainer does not alter or delete those
-rows. It rejects the write with a generic `UniqueIndexMaintenanceError`. Operational logs contain only a fixed event
-name and a driver error code from a closed operational allowlist; they do not contain SQL, parameters, driver messages,
-arbitrary code strings, or stored values. Once an
-operator resolves the duplicates, a later write retries the preflight.
+Schema updates include unique indexes declared with `@Unique` from
+[`@itrocks/unique`](https://github.com/itrocks-ts/unique). If a query succeeds with an index missing or outdated,
+the index stays as it is until a supported structure error triggers maintenance.
 
 ## Persistent model requirements
 

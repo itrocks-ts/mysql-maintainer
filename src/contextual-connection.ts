@@ -23,8 +23,6 @@ export class Contextual implements Partial<Connection>
 
 	superQuery: <T = any>(sql: string | QueryOptions, values?: any) => Promise<T> = () => new Promise(() => {})
 
-	uniqueIndexPromises = new WeakMap<Type, Promise<void>>()
-
 	inTransaction = () => false
 
 	async applyTo(connection: ContextualConnection, inTransaction = () => false)
@@ -37,7 +35,6 @@ export class Contextual implements Partial<Connection>
 		connection.run                 = Contextual.prototype.run
 		connection.superQuery          = connection.query
 		connection.query               = Contextual.prototype.query
-		connection.uniqueIndexPromises = new WeakMap()
 		return connection
 	}
 

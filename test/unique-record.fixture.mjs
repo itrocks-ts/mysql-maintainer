@@ -5,6 +5,7 @@ export class UniqueRecord
 {
 	constructor(naturalKey = '')
 	{
+		this.label = ''
 		this.naturalKey = naturalKey
 	}
 }

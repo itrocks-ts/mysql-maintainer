@@ -16,7 +16,6 @@
 		"@itrocks/sql-build": "latest",
 		"@itrocks/storage": "latest",
 		"@itrocks/store": "latest",
-		"@itrocks/unique": "latest",
 		"mariadb": "^3.4"
 	},
 	"description": "Reactively maintains database structure by updating schema and retrying on MySQL errors",
@@ -24,6 +23,7 @@
 		"@itrocks/class-file": "latest",
 		"@itrocks/rename": "latest",
 		"@itrocks/sql-join": "latest",
+		"@itrocks/unique": "latest",
 		"@types/node": "^24.10",
 		"typescript": "^7.0"
 	},
@@ -61,5 +61,5 @@
 		"test": "npm run build && node --test \"test/**/*.test.mjs\"",
 		"test:integration": "npm run build && node --test \"test/**/*.integration.mjs\""
 	},
-	"version": "0.5.0"
+	"version": "0.6.0"
 }
