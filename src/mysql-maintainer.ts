@@ -5,6 +5,8 @@ import { joinTableName }   from '@itrocks/mysql'
 import { MysqlToTable }    from '@itrocks/mysql-to-schema'
 import { ReflectToTable }  from '@itrocks/reflect-to-schema'
 import { Column }          from '@itrocks/schema'
+import { Index }           from '@itrocks/schema'
+import { IndexKey }        from '@itrocks/schema'
 import { TableDiff }       from '@itrocks/schema-diff'
 import { SchemaDiffMysql } from '@itrocks/schema-diff-mysql'
 import { SchemaToMysql }   from '@itrocks/schema-to-mysql'
@@ -25,6 +27,19 @@ export class MysqlMaintainer
 
 	constructor(public connection: Connection)
 	{
+	}
+
+	async addQueryIndex(table: string, column: string, name: string)
+	{
+		const current = await new MysqlToTable(this.connection).convert(table)
+		if (!current.columns.some(field => field.name === column)) return false
+		if (current.indexes.some(index => (index.keys[0]?.columnName === column) || (index.name === name))) return false
+
+		const ddl   = new SchemaDiffMysql()
+		const index = new Index(name, new IndexKey(column))
+		await this.connection.query(`${ddl.tableSql(current)}\nADD ${ddl.indexSql(index)}`)
+
+		return true
 	}
 
 	async createImplicitTable(type1: ObjectOrType, type2: ObjectOrType)
@@ -82,6 +97,32 @@ CONSTRAINT \`${joinTable}.${table2}_id\` FOREIGN KEY (${table2}_id) REFERENCES \
 				return this.updateContextTables(context, tableName)
 		}
 		return false
+	}
+
+	async updateContextIndexes(context: Context, changed: () => void)
+	{
+		const contexts = Array.isArray(context) ? context : [context]
+		const ddl      = new SchemaDiffMysql()
+		const types    = new Set(contexts.map(value => typeOf(value)))
+		for (const type of types) {
+			const tableName = storeOf(type)
+			if (!tableName) continue
+
+			const reader  = new MysqlToTable(this.connection)
+			const current = await reader.convert(tableName)
+			if (!current.columns.length) continue
+
+			const model   = new ReflectToTable().convert(type)
+			const columns = new Set(current.columns.map(column => column.name))
+			model.indexes = model.indexes.filter(index => index.keys.every(key => columns.has(key.columnName)))
+			reader.normalize(model)
+
+			const sql = ddl.alterIndexesSql(new TableDiff(current, model))
+			if (!sql) continue
+
+			await this.connection.query(`${ddl.tableSql(current)}\n${sql}`)
+			changed()
+		}
 	}
 
 	async updateContextTables(context: Context, tableName?: string): Promise<boolean>

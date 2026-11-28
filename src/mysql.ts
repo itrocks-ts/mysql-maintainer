@@ -7,9 +7,10 @@ import { Entity }               from '@itrocks/storage'
 import { Identifier }           from '@itrocks/storage'
 import { Options }              from '@itrocks/storage'
 import { SearchType }           from '@itrocks/storage'
-import { Contextual }           from './contextual-connection'
 import { Context }              from './contextual-connection'
+import { Contextual }           from './contextual-connection'
 import { ContextualConnection } from './contextual-connection'
+import { slowQueries }          from './slow-query'
 
 export class Mysql extends M
 {
@@ -26,7 +27,13 @@ export class Mysql extends M
 
 	async connect()
 	{
-		return Contextual.prototype.applyTo(await super.connect() as ContextualConnection, () => this.inTransaction)
+		const monitor    = slowQueries(this.config)
+		const connection = await Contextual.prototype.applyTo(
+			await super.connect() as ContextualConnection, () => this.inTransaction, monitor
+		)
+		await monitor.start(connection.superQuery.bind(connection))
+
+		return connection
 	}
 
 	async deleteId<T extends object>(type: ObjectOrType<T>, id: any, property: keyof Entity<T> = 'id')

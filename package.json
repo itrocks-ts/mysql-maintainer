@@ -5,6 +5,7 @@
 	},
 	"dependencies": {
 		"@itrocks/class-type": "latest",
+		"@itrocks/data-path": "latest",
 		"@itrocks/mysql": "latest",
 		"@itrocks/mysql-to-schema": "latest",
 		"@itrocks/reflect": "latest",
@@ -18,7 +19,7 @@
 		"@itrocks/store": "latest",
 		"mariadb": "^3.4"
 	},
-	"description": "Reactively maintains database structure by updating schema and retrying on MySQL errors",
+	"description": "Repairs schema errors and adds indexes for slow MySQL queries",
 	"devDependencies": {
 		"@itrocks/class-file": "latest",
 		"@itrocks/rename": "latest",
@@ -61,5 +62,5 @@
 		"test": "npm run build && node --test \"test/**/*.test.mjs\"",
 		"test:integration": "npm run build && node --test \"test/**/*.integration.mjs\""
 	},
-	"version": "0.6.0"
+	"version": "0.7.0"
 }

@@ -7,6 +7,7 @@ import { AsyncLocalStorage }   from 'node:async_hooks'
 import { DEBUG }               from './mysql-maintainer'
 import { MysqlMaintainer }     from './mysql-maintainer'
 import { safeDriverErrorCode } from './safe-error-code'
+import type { SlowQueries }    from './slow-query'
 
 const MANAGED_ERROR_CODES = ['ER_BAD_FIELD_ERROR', 'ER_CANNOT_ADD_FOREIGN', 'ER_NO_SUCH_TABLE']
 
@@ -21,11 +22,13 @@ export class Contextual implements Partial<Connection>
 
 	errorCount: Record<string, Record<string, Array<number>>> = {}
 
+	slowQueries?: SlowQueries
+
 	superQuery: <T = any>(sql: string | QueryOptions, values?: any) => Promise<T> = () => new Promise(() => {})
 
 	inTransaction = () => false
 
-	async applyTo(connection: ContextualConnection, inTransaction = () => false)
+	async applyTo(connection: ContextualConnection, inTransaction = () => false, slowQueries?: SlowQueries)
 	{
 		connection.contextStorage      = new AsyncLocalStorage()
 		connection.errorCount          = {}
@@ -33,6 +36,7 @@ export class Contextual implements Partial<Connection>
 		connection.isSqlError          = Contextual.prototype.isSqlError
 		connection.inTransaction       = inTransaction
 		connection.run                 = Contextual.prototype.run
+		connection.slowQueries         = slowQueries
 		connection.superQuery          = connection.query
 		connection.query               = Contextual.prototype.query
 		return connection
@@ -62,9 +66,16 @@ export class Contextual implements Partial<Connection>
 
 	async query<T = any>(sql: string | QueryOptions, values?: any): Promise<T>
 	{
+		const context = this.contextStorage.getStore()
+		const monitor = this.slowQueries
+		const sample  = (context && !this.inTransaction() && (typeof sql === 'string'))
+			? monitor?.sample(sql)
+			: undefined
+		let   result: T
+
 		try {
 			if (DEBUG) console.log(sql, values)
-			return await this.superQuery<T>(sql, values)
+			result = await this.superQuery<T>(sample ? `${sample.marker}${sql}` : sql, values)
 		}
 		catch (error) {
 			if (this.inTransaction() || !this.isSqlError(error) || !MANAGED_ERROR_CODES.includes(error.code!)) {
@@ -77,11 +88,17 @@ export class Contextual implements Partial<Connection>
 				&& (this.errorCount[sql][error.message].length < 5)
 				&& await new MysqlMaintainer(this).manageError(error, this.contextStorage.getStore()!, sql, values)
 			) {
+				monitor?.invalidate()
 				return this.query(sql, values)
 			}
 			if (DEBUG) console.log('MAINTAINER: throw (2)', error)
 			throw error
 		}
+		if (sample && context && !this.inTransaction() && (typeof sql === 'string')) {
+			void monitor?.consider(context, this.superQuery.bind(this), sql, values, sample)
+		}
+
+		return result
 	}
 
 	run<T>(context: Context, operation: () => Promise<T>): Promise<T>

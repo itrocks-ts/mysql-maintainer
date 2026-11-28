@@ -6,7 +6,7 @@
 
 # mysql-maintainer
 
-Reactively maintains database structure by updating schema and retrying on MySQL errors.
+Repairs schema errors and adds indexes for slow MySQL queries.
 
 Connect this package to [`@itrocks/mysql`](https://github.com/itrocks-ts/mysql), then keep using your MySQL data
 sources normally. Their database structure is maintained automatically, as operations need it, when persistent object
@@ -90,8 +90,27 @@ The exported classes that implement context tracking, error handling, schema upd
 mechanics of this integration. They are not a separate API that an application needs to call.
 
 Schema updates include unique indexes declared with `@Unique` from
-[`@itrocks/unique`](https://github.com/itrocks-ts/unique). If a query succeeds with an index missing or outdated,
-the index stays as it is until a supported structure error triggers maintenance.
+[`@itrocks/unique`](https://github.com/itrocks-ts/unique).
+
+## Slow queries
+
+On the first connection, the maintainer loads its threshold from `data-path/mysql-maintainer/indexed-read.ms` or
+calibrates it on the server. It measures ten indexed lookups on an InnoDB temporary table of 1,000 rows after warming
+the index.
+The threshold is twice the median, capped at 10 ms. All MySQL data sources in the application share this threshold.
+
+The maintainer reads individual statement timings from MySQL Performance Schema. Enable the
+`events_statements_history` consumer and grant the application account read access to that table and permission
+to create temporary tables for calibration. When a timing is unavailable, those queries are skipped by the analyser.
+
+A successful query above the threshold can trigger index maintenance on a separate session. The maintainer
+applies the indexes declared on the contextual classes and then runs `EXPLAIN`. It can add one non-unique index
+for a single equality or a `LIKE` with a literal prefix on a single contextual table. The plan must estimate
+a full scan of at least 1,000 rows with at most 10% passing the filter, and the column must lack a leading index.
+
+Completed analyses are cached in memory for one hour or until schema maintenance changes the database.
+The cache uses the SQL template and distinguishes `LIKE` parameters with and without a leading wildcard.
+Analysis runs outside caller transactions and its outcome does not affect the result returned to the caller.
 
 ## Persistent model requirements
 
