@@ -36,6 +36,7 @@
 		"LICENSE",
 		"README.md",
 		"cjs",
+		"config.yaml",
 		"!*.map"
 	],
 	"homepage": "https://it.rocks",
@@ -62,5 +63,5 @@
 		"test": "npm run build && node --test \"test/**/*.test.mjs\"",
 		"test:integration": "npm run build && node --test \"test/**/*.integration.mjs\""
 	},
-	"version": "0.7.0"
+	"version": "0.8.0"
 }

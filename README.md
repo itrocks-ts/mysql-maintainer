@@ -21,12 +21,9 @@ data source, and this package:
 npm i @itrocks/framework @itrocks/mysql @itrocks/mysql-maintainer
 ```
 
-Add the composition and the main MySQL data source to the project's `config.yaml`:
+The package declares its composition automatically. Add the main MySQL data source to the project's `config.yaml`:
 
 ```yaml
-compose:
-  '@itrocks/mysql:Mysql': '@itrocks/mysql-maintainer:Mysql'
-
 dataSource:
   engine: '@itrocks/mysql'
   host: localhost
@@ -35,7 +32,7 @@ dataSource:
   database: application
 ```
 
-The `compose` entry enriches `@itrocks/mysql` with the automatic maintenance behaviour. It uses the standard
+The package composition enriches `@itrocks/mysql` with the automatic maintenance behaviour. It uses the standard
 [`@itrocks/compose`](https://github.com/itrocks-ts/compose) mechanism for enriching one module with another module's
 features.
 

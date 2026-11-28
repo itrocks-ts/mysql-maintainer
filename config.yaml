@@ -1,0 +1,2 @@
+compose:
+  '@itrocks/mysql:Mysql': '@itrocks/mysql-maintainer:Mysql'

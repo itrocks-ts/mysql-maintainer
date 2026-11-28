@@ -36,11 +36,6 @@ export class Mysql extends M
 		return connection
 	}
 
-	async deleteId<T extends object>(type: ObjectOrType<T>, id: any, property: keyof Entity<T> = 'id')
-	{
-		return this.withContext(type, () => super.deleteId(type, id, property))
-	}
-
 	async deleteRelatedId<T extends Entity>(object: T, property: keyof T, id: Identifier)
 	{
 		return this.withContext(object, () => super.deleteRelatedId(object, property, id))
@@ -81,6 +76,11 @@ export class Mysql extends M
 	async readMultiple<T extends object>(type: Type<T>, ids: Identifier[])
 	{
 		return this.withContext(type, () => super.readMultiple(type, ids))
+	}
+
+	protected override async remove<T extends object>(type: ObjectOrType<T>, id: unknown, property: keyof Entity<T>)
+	{
+		return this.withContext(type, () => super.remove(type, id, property))
 	}
 
 	async search<T extends object>(type: Type<T>, search: SearchType<T> = {}, options?: Options): Promise<Entity<T>[]>
