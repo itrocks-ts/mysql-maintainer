@@ -19,7 +19,7 @@
 		"@itrocks/store": "latest",
 		"mariadb": "^3.4"
 	},
-	"description": "Repairs schema errors and adds indexes for slow MySQL queries",
+	"description": "Automatically maintains database schemas and adds indexes for slow MySQL queries",
 	"devDependencies": {
 		"@itrocks/class-file": "latest",
 		"@itrocks/rename": "latest",
@@ -63,5 +63,5 @@
 		"test": "npm run build && node --test \"test/**/*.test.mjs\"",
 		"test:integration": "npm run build && node --test \"test/**/*.integration.mjs\""
 	},
-	"version": "0.9.0"
+	"version": "0.9.1"
 }
