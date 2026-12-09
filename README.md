@@ -75,6 +75,10 @@ overwrite one another's maintenance target.
 It intercepts MySQL errors that indicate a missing or outdated table, column, or foreign key, derives the expected
 schema from the object model, applies the required structural changes, and retries the original operation.
 
+When a model changes its table name, add `@FormerStore('previous_name')` from `@itrocks/store`. If the current
+table is missing and exactly one previous table exists, maintenance renames that table before comparing its columns
+with the model. This metadata applies to the model's own table.
+
 For example, a read follows this simplified sequence:
 
 1. The application reads an object through a MySQL data source as usual.

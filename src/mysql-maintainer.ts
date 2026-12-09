@@ -1,20 +1,22 @@
-import { ObjectOrType }    from '@itrocks/class-type'
-import { Type }            from '@itrocks/class-type'
-import { typeOf }          from '@itrocks/class-type'
-import { joinTableName }   from '@itrocks/mysql'
-import { MysqlToTable }    from '@itrocks/mysql-to-schema'
-import { ReflectToTable }  from '@itrocks/reflect-to-schema'
-import { Column }          from '@itrocks/schema'
-import { Index }           from '@itrocks/schema'
-import { IndexKey }        from '@itrocks/schema'
-import { TableDiff }       from '@itrocks/schema-diff'
-import { SchemaDiffMysql } from '@itrocks/schema-diff-mysql'
-import { SchemaToMysql }   from '@itrocks/schema-to-mysql'
-import { storeOf }         from '@itrocks/store'
-import { Connection }      from 'mariadb'
-import { QueryOptions }    from 'mariadb'
-import { SqlError }        from 'mariadb'
-import { Context }         from './contextual-connection'
+import { ObjectOrType }              from '@itrocks/class-type'
+import { Type }                      from '@itrocks/class-type'
+import { typeOf }                    from '@itrocks/class-type'
+import { joinTableName }             from '@itrocks/mysql'
+import { MysqlToTable }              from '@itrocks/mysql-to-schema'
+import { ReflectToTable }            from '@itrocks/reflect-to-schema'
+import { Column }                    from '@itrocks/schema'
+import { Index }                     from '@itrocks/schema'
+import { IndexKey }                  from '@itrocks/schema'
+import { TableDiff }                 from '@itrocks/schema-diff'
+import { SchemaDiffMysql }           from '@itrocks/schema-diff-mysql'
+import { SchemaToMysql }             from '@itrocks/schema-to-mysql'
+import { formerStoresOf }            from '@itrocks/store'
+import { storeOf }                   from '@itrocks/store'
+import { Connection }                from 'mariadb'
+import { QueryOptions }              from 'mariadb'
+import { SqlError }                  from 'mariadb'
+import { Context }                   from './contextual-connection'
+import type { ContextualConnection } from './contextual-connection'
 
 export { Maintains } from './maintains'
 
@@ -99,6 +101,45 @@ CONSTRAINT \`${joinTable}.${table2}_id\` FOREIGN KEY (${table2}_id) REFERENCES \
 		return false
 	}
 
+	async renameFormerTable(type: Type, tableName: string): Promise<boolean>
+	{
+		const formerNames = new Set(formerStoresOf(type).filter(name => name !== tableName))
+		const found       = new Array<string>()
+		for (const name of formerNames) {
+			if (await this.tableExists(name)) {
+				found.push(name)
+			}
+		}
+		if (!found.length) {
+			return !!formerNames.size && await this.tableExists(tableName)
+		}
+		if (found.length > 1) {
+			throw new Error('Multiple previous tables found for ' + tableName)
+		}
+
+		const [source]   = found
+		const from       = source.replaceAll('`', '``')
+		const to         = tableName.replaceAll('`', '``')
+		const connection = this.connection as Connection & Partial<Pick<ContextualConnection, 'superQuery'>>
+		try {
+			// Run the rename directly so a concurrent rename cannot recurse into maintenance.
+			await (connection.superQuery ?? connection.query).call(connection, `RENAME TABLE \`${from}\` TO \`${to}\``)
+		}
+		catch (error) {
+			if (!(await this.tableExists(tableName)) || await this.tableExists(source)) throw error
+		}
+		return true
+	}
+
+	async tableExists(table: string): Promise<boolean>
+	{
+		const tables = await this.connection.query<object[]>(
+			'SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?'
+			+ " AND TABLE_TYPE = 'BASE TABLE'", [table]
+		)
+		return tables.length > 0
+	}
+
 	async updateContextIndexes(context: Context, changed: () => void)
 	{
 		const contexts = Array.isArray(context) ? context : [context]
@@ -135,8 +176,9 @@ CONSTRAINT \`${joinTable}.${table2}_id\` FOREIGN KEY (${table2}_id) REFERENCES \
 			if (!tableName) {
 				throw 'No table name for type'
 			}
-			const exists = (await this.connection.query('SHOW TABLES LIKE ?', tableName)) as Array<any>
-			result = await (exists.length ? this.updateTable(type) : this.createTable(type)) || result
+			const exists  = await this.tableExists(tableName)
+			const renamed = !exists && await this.renameFormerTable(type, tableName)
+			result = await ((exists || renamed) ? this.updateTable(type) : this.createTable(type)) || renamed || result
 		}
 		if (tableName) {
 			for (let left = 0; left < contexts.length; left ++) {
