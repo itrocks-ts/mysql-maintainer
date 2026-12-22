@@ -49,13 +49,14 @@ export class MysqlMaintainer
 		const joinTable = this.implicitTableName(type1, type2)
 		const table1    = storeOf(type1)
 		const table2    = storeOf(type2)
+		const related   = (table1 === table2) ? 'related' : table2
 
 		const query = `CREATE TABLE \`${joinTable}\` (
 ${table1}_id int unsigned NOT NULL,
-${table2}_id int unsigned NOT NULL,
-PRIMARY KEY (${table1}_id, ${table2}_id),
+${related}_id int unsigned NOT NULL,
+PRIMARY KEY (${table1}_id, ${related}_id),
 CONSTRAINT \`${joinTable}.${table1}_id\` FOREIGN KEY (${table1}_id) REFERENCES \`${table1}\` (id) ON DELETE CASCADE ON UPDATE CASCADE,
-CONSTRAINT \`${joinTable}.${table2}_id\` FOREIGN KEY (${table2}_id) REFERENCES \`${table2}\` (id) ON DELETE CASCADE ON UPDATE CASCADE
+CONSTRAINT \`${joinTable}.${related}_id\` FOREIGN KEY (${related}_id) REFERENCES \`${table2}\` (id) ON DELETE CASCADE ON UPDATE CASCADE
 )`
 		await this.connection.query(query)
 
