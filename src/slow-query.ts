@@ -15,12 +15,13 @@ import { writeFile }             from 'node:fs/promises'
 import { dirname }               from 'node:path'
 import { performance }           from 'node:perf_hooks'
 import type { Context }          from './contextual-connection'
+import { contextualJsonKey }     from './json'
 import { MysqlMaintainer }       from './mysql-maintainer'
 import { likeVariants }          from './query-index'
 import { queryIndex }            from './query-index'
 import { queryTokens }           from './query-index'
 
-type Query  = Connection['query']
+type Query = Connection['query']
 type Sample = { marker: string, started: number }
 type Timing = { lockTime: number | bigint, sqlMode: string, timerWait: number | bigint | null }
 
@@ -37,7 +38,7 @@ async function calibrate(query: Query)
 {
 	await query(
 		`CREATE TEMPORARY TABLE ${calibrationTable} (probe VARCHAR(32) NOT NULL, INDEX probe_prefix (probe(10)))
-ENGINE=InnoDB`
+ENGINE =InnoDB`
 	)
 	try {
 		const values = Array.from({ length: 1_000 }, () => randomBytes(16).toString('hex'))
@@ -48,7 +49,7 @@ ENGINE=InnoDB`
 		await query(select, [values.at(-1)])
 
 		const measurements = []
-		for (let index = 0; index < 10; index ++) {
+		for (let index = 0;index < 10;index ++) {
 			const sample = marker()
 			await query(`${sample}${select}`, [values[index * 100]])
 			const timing = await readTiming(query, sample)
@@ -57,7 +58,9 @@ ENGINE=InnoDB`
 		}
 		measurements.sort((left, right) => left - right)
 		const median = (measurements[4] + measurements[5]) / 2
-		return (median > 0) ? Math.min(2 * median, maxThreshold) : undefined
+		return (median > 0)
+			? Math.min(2 * median, maxThreshold)
+			: undefined
 	}
 	finally {
 		await query(`DROP TEMPORARY TABLE ${calibrationTable}`)
@@ -66,7 +69,7 @@ ENGINE=InnoDB`
 
 function marker()
 {
-	return `/* itrocks:${processMarker}:${++ sequence} */ `
+	return `/* itrocks:${processMarker}:${++sequence} */ `
 }
 
 async function readTiming(query: Query, sample: string)
@@ -113,8 +116,10 @@ export class SlowQueries
 {
 
 	private readonly examined = new Map<string, number>()
-	private readonly pending  = new Set<string>()
-	private          queue    = Promise.resolve()
+
+	private readonly pending = new Set<string>()
+
+	private queue = Promise.resolve()
 
 	private threshold?: number
 
@@ -131,13 +136,14 @@ export class SlowQueries
 			const plan      = await connection.query(`EXPLAIN ${sql}`, values)
 			const candidate = queryIndex(tokens, plan, variants)
 			if (!candidate) return
+			if (candidate.key && !contextualJsonKey(context, candidate.table, candidate.key)) return
 
 			const types = Array.isArray(context) ? context : [context]
 			if (!types.some(type => storeOf(typeOf(type)) === candidate.table)) return
 
-			const hash = createHash('sha256').update(candidate.column).digest('hex').slice(0, 24)
+			const hash = createHash('sha256').update(candidate.key?.expression ?? candidate.column).digest('hex').slice(0, 24)
 			const name = `itrocks_query_${hash}`
-			if (await maintainer.addQueryIndex(candidate.table, candidate.column, name)) {
+			if (await maintainer.addQueryIndex(candidate.table, candidate.column, name, candidate.key)) {
 				this.invalidate()
 			}
 		}

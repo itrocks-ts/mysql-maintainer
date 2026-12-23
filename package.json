@@ -8,8 +8,10 @@
 		"@itrocks/data-path": "latest",
 		"@itrocks/mysql": "latest",
 		"@itrocks/mysql-to-schema": "latest",
+		"@itrocks/property-type": "latest",
 		"@itrocks/reflect": "latest",
 		"@itrocks/reflect-to-schema": "latest",
+		"@itrocks/rename": "latest",
 		"@itrocks/schema": "latest",
 		"@itrocks/schema-diff": "latest",
 		"@itrocks/schema-diff-mysql": "latest",
@@ -22,7 +24,6 @@
 	"description": "Automatically maintains database schemas and adds indexes for slow MySQL queries",
 	"devDependencies": {
 		"@itrocks/class-file": "latest",
-		"@itrocks/rename": "latest",
 		"@itrocks/sql-join": "latest",
 		"@itrocks/unique": "latest",
 		"@types/node": "^24.10",
@@ -63,5 +64,5 @@
 		"test": "npm run build && node --test \"test/**/*.test.mjs\"",
 		"test:integration": "npm run build && node --test \"test/**/*.integration.mjs\""
 	},
-	"version": "0.11.0"
+	"version": "0.12.0"
 }

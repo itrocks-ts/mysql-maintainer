@@ -7,6 +7,7 @@ import { ReflectToTable }            from '@itrocks/reflect-to-schema'
 import { Column }                    from '@itrocks/schema'
 import { Index }                     from '@itrocks/schema'
 import { IndexKey }                  from '@itrocks/schema'
+import { sameExpression }            from '@itrocks/schema-diff'
 import { TableDiff }                 from '@itrocks/schema-diff'
 import { SchemaDiffMysql }           from '@itrocks/schema-diff-mysql'
 import { SchemaToMysql }             from '@itrocks/schema-to-mysql'
@@ -27,18 +28,26 @@ const DELETION = false
 export class MysqlMaintainer
 {
 
-	constructor(public connection: Connection)
-	{
-	}
+	constructor(public connection: Connection) {}
 
-	async addQueryIndex(table: string, column: string, name: string)
+	async addQueryIndex(table: string, column: string, name: string, key = new IndexKey(column))
 	{
 		const current = await new MysqlToTable(this.connection).convert(table)
 		if (!current.columns.some(field => field.name === column)) return false
-		if (current.indexes.some(index => (index.keys[0]?.columnName === column) || (index.name === name))) return false
+		if (
+			current.indexes.some(function(index) {
+				return (index.name === name)
+					|| (key.expression
+						? sameExpression(index.keys[0]?.expression, key.expression)
+						: index.keys[0]?.columnName === column
+					)
+			})
+		) {
+			return false
+		}
 
 		const ddl   = new SchemaDiffMysql()
-		const index = new Index(name, new IndexKey(column))
+		const index = new Index(name, key)
 		await this.connection.query(`${ddl.tableSql(current)}\nADD ${ddl.indexSql(index)}`)
 
 		return true
@@ -55,8 +64,10 @@ export class MysqlMaintainer
 ${table1}_id int unsigned NOT NULL,
 ${related}_id int unsigned NOT NULL,
 PRIMARY KEY (${table1}_id, ${related}_id),
-CONSTRAINT \`${joinTable}.${table1}_id\` FOREIGN KEY (${table1}_id) REFERENCES \`${table1}\` (id) ON DELETE CASCADE ON UPDATE CASCADE,
-CONSTRAINT \`${joinTable}.${related}_id\` FOREIGN KEY (${related}_id) REFERENCES \`${table2}\` (id) ON DELETE CASCADE ON UPDATE CASCADE
+CONSTRAINT \`${joinTable}.${table1}_id\` FOREIGN KEY (${table1}_id) REFERENCES \`${table1}\` (id)
+ON DELETE CASCADE ON UPDATE CASCADE,
+CONSTRAINT \`${joinTable}.${related}_id\` FOREIGN KEY (${related}_id) REFERENCES \`${table2}\` (id)
+ON DELETE CASCADE ON UPDATE CASCADE
 )`
 		await this.connection.query(query)
 
@@ -127,7 +138,9 @@ CONSTRAINT \`${joinTable}.${related}_id\` FOREIGN KEY (${related}_id) REFERENCES
 			await (connection.superQuery ?? connection.query).call(connection, `RENAME TABLE \`${from}\` TO \`${to}\``)
 		}
 		catch (error) {
-			if (!(await this.tableExists(tableName)) || await this.tableExists(source)) throw error
+			if (!(await this.tableExists(tableName)) || await this.tableExists(source)) {
+				throw error
+			}
 		}
 		return true
 	}
@@ -169,7 +182,7 @@ CONSTRAINT \`${joinTable}.${related}_id\` FOREIGN KEY (${related}_id) REFERENCES
 
 	async updateContextTables(context: Context, tableName?: string): Promise<boolean>
 	{
-		let   result = false
+		let   result  = false
 		const contexts: ObjectOrType[] = Array.isArray(context) ? context : [context]
 		for (const context of contexts) {
 			const type      = typeOf(context)
@@ -179,7 +192,9 @@ CONSTRAINT \`${joinTable}.${related}_id\` FOREIGN KEY (${related}_id) REFERENCES
 			}
 			const exists  = await this.tableExists(tableName)
 			const renamed = !exists && await this.renameFormerTable(type, tableName)
-			result = await ((exists || renamed) ? this.updateTable(type) : this.createTable(type)) || renamed || result
+			result = await ((exists || renamed)
+				? this.updateTable(type)
+				: this.createTable(type)) || renamed || result
 		}
 		if (tableName) {
 			for (let left = 0; left < contexts.length; left ++) {
@@ -215,13 +230,19 @@ CONSTRAINT \`${joinTable}.${related}_id\` FOREIGN KEY (${related}_id) REFERENCES
 		}
 
 		const schemaDiffMysql = new SchemaDiffMysql()
-		const sql = schemaDiffMysql.sql(schemaDiff, DELETION)
+		const sql             = schemaDiffMysql.sql(schemaDiff, DELETION)
 
 		for (const change of schemaDiff.changes) {
 			const source = change.source
 			const target = change.target
-			if (!(source instanceof Column) || !(target instanceof Column) || !source.canBeNull
-				|| !['date', 'datetime'].includes(target.type.name)) continue
+			if (
+				!(source instanceof Column)
+				|| !(target instanceof Column)
+				|| !source.canBeNull
+				|| !['date', 'datetime'].includes(target.type.name)
+			) {
+				continue
+			}
 			const column = '`' + source.name.replaceAll('`', '``') + '`'
 			const empty  = (target.type.name === 'date') ? '0000-00-00' : '0000-00-00 00:00:00'
 			const table  = '`' + tableName.replaceAll('`', '``') + '`'

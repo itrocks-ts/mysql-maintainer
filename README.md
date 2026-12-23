@@ -127,3 +127,15 @@ The current implementation is strongly coupled to the it.rocks ORM ecosystem. It
 reflection, storage, schema conversion, and schema diff modules involved. Outside a full it.rocks application, the
 integrator must provide a compatible model and metadata environment in addition to the MySQL and composition
 integrations described above.
+
+## JSON storage and indexes
+
+Property `@Store(false)` and explicit names are respected throughout the reflected schema. `@Store(JSON)` creates
+a native JSON column. Scalar embedded `@Unique` fields create functional indexes; collection fields create
+multi-valued indexes. Unique multi-valued indexes prevent duplicates across rows, not within a document.
+One compound index may contain only one multi-valued key. String keys currently use `CHAR(255)`.
+
+The same selective slow-query rules also recognise scalar JSON equality/prefix LIKE and JSON array membership.
+The analyser validates paths and scalar types against contextual model metadata before adding an index.
+Index introspection preserves expressions so repeated maintenance retains the existing JSON indexes.
+These features target MySQL 8.0.17 or newer.
