@@ -198,9 +198,9 @@ ON DELETE CASCADE ON UPDATE CASCADE
 		}
 		if (tableName) {
 			for (let left = 0; left < contexts.length; left ++) {
-				for (let right = left + 1; right < contexts.length; right ++) {
+				for (let right = left ; right < contexts.length ; right ++) {
 					if (this.implicitTableName(contexts[left], contexts[right]) !== tableName) continue
-					result = await this.createImplicitTable(contexts[left], contexts[right]) || result
+					return await this.createImplicitTable(contexts[left], contexts[right]) || result
 				}
 			}
 		}
